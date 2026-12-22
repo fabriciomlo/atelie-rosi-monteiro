@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://fabriciomlo.github.io/atelie-rosi-monteiro/sitemap.xml
+Sitemap: https://rosimonteiro.art.br/sitemap.xml
