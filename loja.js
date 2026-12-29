@@ -14,6 +14,7 @@
   dlg.innerHTML = `<button class="fx" type="button" aria-label="Fechar">×</button>
 <div class="pc"><img alt=""><div><h3 id="lj-n"></h3><p class="pr"></p><p class="tp"></p></div></div>
 <form class="f1"><label>CEP de entrega<input name="cep" inputmode="numeric" autocomplete="postal-code" maxlength="9" placeholder="00000-000" required></label><button class="btn sm">Calcular frete</button></form>
+<p class="nt">Quer retirar pessoalmente? Combine antes com a Rosi pelo <a href="https://wa.me/5561999019111" target="_blank" rel="noopener">WhatsApp (61) 99901-9111</a>. A retirada é só com hora marcada.</p>
 <form class="f2" hidden><fieldset class="op"><legend>Entrega</legend></fieldset>
 <label class="cor">Cor e personalização<input name="cor" maxlength="60" placeholder="Ex.: caramelo, nome Ana"><small>A Rosi confirma os detalhes com você no WhatsApp antes de produzir.</small></label>
 <label>Seu nome<input name="nome" autocomplete="name" maxlength="80" required></label>
