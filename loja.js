@@ -22,6 +22,7 @@
 <div class="d2"><label>Número<input name="numero" maxlength="12" required></label><label>Complemento<input name="complemento" maxlength="60"></label></div>
 <label>Bairro<input name="bairro" maxlength="60" required></label>
 <div class="d2 uf"><label>Cidade<input name="cidade" maxlength="60" required></label><label>UF<input name="uf" maxlength="2" required></label></div>
+<p class="nt lc" hidden>Cidade e UF vêm do CEP. Se não forem as suas, corrija o CEP lá em cima.</p>
 <p class="tt"></p><button class="btn">Ir para o pagamento</button>
 <p class="nt">Pix ou cartão, pela InfinitePay. Você tem 7 dias após receber para desistir. <a href="trocas.html" target="_blank">Trocas</a> e <a href="privacidade.html" target="_blank">privacidade</a>.</p></form>
 <p class="av" role="alert"></p>`;
@@ -55,6 +56,9 @@
         s.textContent = `${o.nome}: até ${o.dias} dias úteis após o pagamento`; b.textContent = brl(o.preco); l.append(n, s, b); $('.op').append(l);
       });
       for (const k of ['rua', 'bairro', 'cidade', 'uf']) f2[k].value = r.endereco[k] || '';
+      // Cidade e UF vêm do CEP e ficam travadas; só abrem para digitar se a consulta do CEP falhar.
+      const travar = !!(r.endereco.cidade && r.endereco.uf);
+      f2.cidade.readOnly = f2.uf.readOnly = travar; $('.lc').hidden = !travar;
       f2.hidden = false; mostrarTotal();
     } catch (x) { if (alvo === id) av.textContent = x.message; } finally { fim(); }
   };

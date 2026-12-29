@@ -11,3 +11,4 @@
 .loja .op label{display:flex;align-items:center;gap:10px;border:1.5px solid #e2cfbd;border-radius:10px;padding:10px 12px;cursor:pointer}.loja .op label:has(:checked){border-color:var(--ac);background:var(--bg)}.loja .op b{margin-left:auto;white-space:nowrap}
 .loja .tt{font-size:1.2rem;font-weight:700}.loja .av{color:#a3201a;font-weight:600}.loja .av:empty{display:none}
 .ci button.btn{cursor:pointer;font-family:inherit}
+.loja input[readonly]:not([type=radio]){background:var(--bg2);border-style:dashed;cursor:not-allowed}
