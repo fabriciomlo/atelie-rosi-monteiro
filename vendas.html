@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; img-src 'self'; connect-src https://loja.atelierosimonteiro.workers.dev http://localhost:8791; base-uri 'none'; form-action 'none'">
+<title>Minhas vendas | Ateliê Rosi Monteiro</title><link rel="icon" href="favicon.ico">
+<style>
+:root{--ac:#8a3b2e;--tx:#3a2a24;--mu:#75625a;--li:#e6d9cb}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#faf5ee;color:var(--tx);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:680px;margin:0 auto;padding:32px 18px 64px}
+h1{font:normal 1.9rem/1.2 Georgia,serif;color:var(--ac);margin:0 0 6px}
+.mu{color:var(--mu);font-size:.93rem}
+label{display:block;font-weight:600;margin:16px 0 4px}
+input{width:100%;padding:12px;font:inherit;border:1px solid #bba898;border-radius:10px;background:#fff;color:inherit}
+button,.bt{display:inline-block;min-height:46px;padding:11px 20px;font:inherit;font-weight:600;border:1px solid var(--ac);border-radius:999px;background:var(--ac);color:#fff;cursor:pointer;text-decoration:none}
+.cl{background:transparent;color:var(--ac)}button:disabled{opacity:.55}
+:focus-visible{outline:3px solid #d08a5c;outline-offset:2px}
+.topo{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin-bottom:18px}
+.er{color:#a3201a;font-weight:600;min-height:1.5em;margin:10px 0}
+.v{background:#fff;border:1px solid var(--li);border-radius:16px;padding:18px;margin:0 0 16px}
+.v h2{font:normal 1.3rem/1.3 Georgia,serif;margin:0 0 2px}
+.se{display:inline-block;font-size:.85rem;font-weight:700;padding:3px 12px;border-radius:999px;background:#fbe6c8;color:#6d4300;margin-bottom:8px}
+.se.ok{background:#dcefdc;color:#1d5427}
+.v p{margin:10px 0;overflow-wrap:anywhere;white-space:pre-line}.v b{display:block;font-size:.85rem;color:var(--mu)}
+.ac{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+</style></head>
+<body><main>
+<form id="login" hidden><h1 id="lt">Minhas vendas</h1><p class="mu" id="lm">Área da Rosi. Entre com a sua senha.</p>
+<input type="text" name="username" value="rosi" autocomplete="username" hidden>
+<label for="s1">Senha</label><input id="s1" type="password" required maxlength="100">
+<div id="d2" hidden><label for="s2">Repita a senha</label><input id="s2" type="password" maxlength="100" autocomplete="new-password"></div>
+<p class="er" id="le" role="alert"></p><button id="lb">Entrar</button></form>
+<section id="area" hidden><div class="topo"><h1>Minhas vendas</h1><div class="ac" style="margin:0"><button class="cl" id="at">Atualizar</button><button class="cl" id="sair">Sair</button></div></div>
+<p class="mu" id="re" aria-live="polite"></p><p class="er" id="ae" role="alert"></p><div id="lista"></div>
+<p class="mu">Aqui ficam as vendas dos últimos 90 dias. O registro permanente vai para o seu e-mail.</p></section>
+</main><script src="vendas.js"></script></body></html>
