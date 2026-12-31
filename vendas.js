@@ -73,7 +73,7 @@ function cartao(v) {
   const ok = el('button', v.envio ? 'Salvar rastreio' : 'Já enviei'); ok.onclick = mandar(ok, () => ({ enviado: true, rastreio: i.value })); ac.append(ok);
   if (d) {
     const z = el('a', v.envio ? 'Avisar a cliente' : 'Falar com a cliente', 'bt cl');
-    const m = v.envio ? `Oi, ${d.nome.split(' ')[0]}! Seu pedido ${curto(v.pedido)} já foi enviado.` + (v.envio.rastreio ? ` Código de rastreio: ${v.envio.rastreio}. Acompanhe em https://rastreamento.correios.com.br` : '') : `Oi, ${d.nome.split(' ')[0]}! Aqui é a Rosi, do ateliê. Recebi o seu pedido ${curto(v.pedido)}.`;
+    const m = v.envio ? `Oi, ${d.nome.split(' ')[0]}! Seu pedido ${curto(v.pedido)} já foi enviado.` + (v.envio.rastreio ? ` Código de rastreio: ${v.envio.rastreio}.` : '') + ' Você acompanha tudo em https://rosimonteiro.art.br/acompanhar.html' : `Oi, ${d.nome.split(' ')[0]}! Aqui é a Rosi, do ateliê. Recebi o seu pedido ${curto(v.pedido)}.`;
     z.href = `https://wa.me/55${d.telefone}?text=${encodeURIComponent(m)}`; z.target = '_blank'; z.rel = 'noopener noreferrer'; ac.append(z);
   }
   if (v.envio) { const x = el('button', 'Desfazer envio', 'cl'); x.onclick = mandar(x, () => ({ enviado: false })); ac.append(x); }
