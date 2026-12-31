@@ -18,7 +18,7 @@
 <form class="f2" hidden><fieldset class="op"><legend>Entrega</legend></fieldset>
 <label class="cor">Cor e personalização<input name="cor" maxlength="60" placeholder="Ex.: caramelo, nome Ana"><small>A Rosi confirma os detalhes com você no WhatsApp antes de produzir.</small></label>
 <label>Seu nome<input name="nome" autocomplete="name" maxlength="80" required></label>
-<label>WhatsApp com DDD<input name="telefone" type="tel" autocomplete="tel-national" maxlength="20" required><small>Você recebe aqui a confirmação da compra, enviada pela Nora, assistente virtual do ateliê, de segunda a sábado, das 8h às 20h. Comprou fora desse horário? A mensagem chega assim que o ateliê abrir, no próximo dia de atendimento.</small></label>
+<label>WhatsApp com DDD<input name="telefone" type="tel" autocomplete="tel-national" maxlength="20" required><small>Você recebe aqui a confirmação da compra, enviada pela Nora, assistente virtual do ateliê, de segunda a sexta, das 8h às 20h. Comprou à noite, no fim de semana ou em feriado? A mensagem chega no próximo dia útil, quando o ateliê abrir.</small></label>
 <label>Rua<input name="rua" autocomplete="address-line1" maxlength="100" required></label>
 <div class="d2"><label>Número<input name="numero" maxlength="12" required></label><label>Complemento<input name="complemento" maxlength="60"></label></div>
 <label>Bairro<input name="bairro" maxlength="60" required></label>
