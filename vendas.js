@@ -1,4 +1,4 @@
-// Área da Rosi: lista as vendas do site e marca o envio. Tudo entra na tela como texto, nunca como HTML.
+// Área da Rosi: lista as vendas do site, marca o envio e cancela. Tudo entra na tela como texto, nunca como HTML.
 const API = location.hostname === 'localhost' ? 'http://localhost:8791' : 'https://loja.atelierosimonteiro.workers.dev';
 const $ = i => document.getElementById(i), CH = 'vendas-sessao';
 let convite = (location.hash.match(/^#convite=([0-9a-f]{64})$/) || [])[1];
@@ -49,14 +49,15 @@ async function abrir() {
 }
 
 function desenhar() {
-  const falta = vendas.filter(v => !v.envio).length;
+  const falta = vendas.filter(v => !v.envio && !v.cancelado).length;
   $('re').textContent = !vendas.length ? 'Nenhuma venda registrada ainda.' : `${vendas.length} venda(s), ${falta} para enviar.`;
   $('lista').replaceChildren(...vendas.map(cartao));
 }
 
 function cartao(v) {
   const c = el('article', '', 'v'), d = v.detalhes, id = 'r-' + v.pedido;
-  c.append(el('span', v.envio ? 'Enviado em ' + data(v.envio.em) : 'Para enviar', 'se' + (v.envio ? ' ok' : '')), el('h2', d ? d.peca : 'Venda pelo site'),
+  const x = v.cancelado;
+  c.append(el('span', x ? 'Cancelado em ' + data(x.em) : v.envio ? 'Enviado em ' + data(v.envio.em) : 'Para enviar', 'se' + (x ? ' ca' : v.envio ? ' ok' : '')), el('h2', d ? d.peca : 'Venda pelo site'),
     el('div', `${curto(v.pedido)} · ${data(v.quando)}`, 'mu'));
   if (d) {
     const e = d.endereco;
@@ -65,19 +66,46 @@ function cartao(v) {
       campo('Entrega', `${e.street}, ${e.number}${e.complement ? ', ' + e.complement : ''}\n${e.neighborhood}, ${e.city}/${e.state}\nCEP ${e.cep.slice(0, 5)}-${e.cep.slice(5)}`));
   } else c.append(campo('Valor', reais(v.total)), campo('Detalhes', 'Não ficaram registrados. Veja o pedido no app da InfinitePay.'));
   const erro = el('p', '', 'er'), ac = el('div', '', 'ac'); erro.setAttribute('role', 'alert');
-  const mandar = (bt, corpo) => async () => {
+  const mandar = (bt, corpo, rota = '/area/envio') => async () => {
     const o = corpo(); bt.disabled = true; erro.textContent = '';
-    try { const n = await pedir('/area/envio', { pedido: v.pedido, ...o }); vendas = vendas.map(x => x.pedido === n.pedido ? n : x); desenhar(); } catch (e) { bt.disabled = false; if (e.status === 401) falha(e); else erro.textContent = e.message; }
+    try { const n = await pedir(rota, { pedido: v.pedido, ...o }); vendas = vendas.map(x => x.pedido === n.pedido ? n : x); desenhar(); } catch (e) { bt.disabled = false; if (e.status === 401) falha(e); else erro.textContent = e.message; }
   };
+  if (x) {
+    if (x.motivo) c.append(campo('Motivo (só você vê)', x.motivo));
+    c.append(campo('Devolução do dinheiro', 'É feita por você, no app da InfinitePay. O site não devolve o valor sozinho.'));
+    if (d) ac.append(zap(d, 'Avisar a cliente', `Oi, ${d.nome.split(' ')[0]}! Aqui é a Rosi, do ateliê. Seu pedido ${curto(v.pedido)} foi cancelado. Vamos combinar por aqui a devolução do valor.`));
+    const b = el('button', 'Desfazer cancelamento', 'cl'); b.onclick = mandar(b, () => ({ cancelado: false }), '/area/cancelar'); ac.append(b);
+    c.append(erro, ac); return c;
+  }
   const l = el('label', 'Código de rastreio'), i = el('input'); l.htmlFor = i.id = id; i.maxLength = 34; i.autocapitalize = 'characters'; i.autocomplete = 'off'; i.value = v.envio?.rastreio || '';
   const ok = el('button', v.envio ? 'Salvar rastreio' : 'Já enviei'); ok.onclick = mandar(ok, () => ({ enviado: true, rastreio: i.value })); ac.append(ok);
   if (d) {
-    const z = el('a', v.envio ? 'Avisar a cliente' : 'Falar com a cliente', 'bt cl');
     const m = v.envio ? `Oi, ${d.nome.split(' ')[0]}! Seu pedido ${curto(v.pedido)} já foi enviado.` + (v.envio.rastreio ? ` Código de rastreio: ${v.envio.rastreio}.` : '') + ' Você acompanha tudo em https://rosimonteiro.art.br/acompanhar.html' : `Oi, ${d.nome.split(' ')[0]}! Aqui é a Rosi, do ateliê. Recebi o seu pedido ${curto(v.pedido)}.`;
-    z.href = `https://wa.me/55${d.telefone}?text=${encodeURIComponent(m)}`; z.target = '_blank'; z.rel = 'noopener noreferrer'; ac.append(z);
+    ac.append(zap(d, v.envio ? 'Avisar a cliente' : 'Falar com a cliente', m));
   }
-  if (v.envio) { const x = el('button', 'Desfazer envio', 'cl'); x.onclick = mandar(x, () => ({ enviado: false })); ac.append(x); }
-  c.append(l, i, erro, ac); return c;
+  if (v.envio) { const b = el('button', 'Desfazer envio', 'cl'); b.onclick = mandar(b, () => ({ enviado: false })); ac.append(b); }
+  const abre = el('button', 'Cancelar pedido', 'cl'); ac.append(abre);
+  c.append(l, i, erro, ac, painelCancelar(v, abre, mandar)); return c;
+}
+
+function zap(d, nome, texto) {
+  const z = el('a', nome, 'bt cl'); z.href = `https://wa.me/55${d.telefone}?text=${encodeURIComponent(texto)}`; z.target = '_blank'; z.rel = 'noopener noreferrer'; return z;
+}
+
+// pergunta antes de cancelar, para não acontecer com um toque sem querer
+function painelCancelar(v, abre, mandar) {
+  const q = el('div', '', 'pc'), id = 'm-' + v.pedido, l = el('label', 'Motivo (opcional, só você vê)'), i = el('input'); l.htmlFor = i.id = id; i.maxLength = 200; i.autocomplete = 'off';
+  q.hidden = true; abre.setAttribute('aria-expanded', 'false');
+  q.append(el('strong', 'Cancelar este pedido?'), el('p', 'A cliente passa a ver o pedido como cancelado. O dinheiro não volta sozinho: a devolução é feita por você, no app da InfinitePay.'), l, i);
+  let volta;
+  if (v.detalhes?.tipo === 'pronta') {
+    const r = el('label', '', 'ck'); volta = el('input'); volta.type = 'checkbox'; volta.checked = !v.envio; r.append(volta, 'A peça está comigo e pode voltar para a venda'); q.append(r);
+  }
+  const ac = el('div', '', 'ac'), sim = el('button', 'Sim, cancelar', 'pe'), nao = el('button', 'Voltar', 'cl');
+  const mostra = s => { q.hidden = !s; abre.hidden = s; abre.setAttribute('aria-expanded', String(s)); (s ? i : abre).focus(); };
+  abre.onclick = () => mostra(true); nao.onclick = () => mostra(false);
+  sim.onclick = mandar(sim, () => ({ cancelado: true, motivo: i.value, estoque: !!volta?.checked }), '/area/cancelar');
+  ac.append(sim, nao); q.append(ac); return q;
 }
 
 $('at').onclick = abrir;
