@@ -102,6 +102,15 @@ function zap(d, nome, texto) {
   const z = el('a', nome, 'bt cl'); z.href = `https://wa.me/55${d.telefone}?text=${encodeURIComponent(texto)}`; z.target = '_blank'; z.rel = 'noopener noreferrer'; return z;
 }
 
+// no celular abre o aplicativo da InfinitePay; no computador, ou sem o aplicativo, abre o site
+function botaoInfinitePay() {
+  const a = el('a', 'Abrir a InfinitePay', 'bt cl'), site = 'https://app.infinitepay.io/', ua = navigator.userAgent;
+  if (/Android/i.test(ua)) a.href = `intent://app.infinitepay.io/transactions#Intent;scheme=https;package=io.cloudwalk.infinitepaydash;S.browser_fallback_url=${encodeURIComponent(site)};end`;
+  else if (/iPhone|iPad|iPod/i.test(ua)) a.href = site + 'transactions';
+  else { a.href = site; a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+  return a;
+}
+
 // alerta do estorno: fica vermelho até ela marcar que devolveu
 function estorno(v, mandar) {
   const feito = v.cancelado.devolvido, q = el('div', '', feito ? 'es ok' : 'es'), ac = el('div', '', 'ac');
@@ -110,7 +119,7 @@ function estorno(v, mandar) {
   const b = el('button', feito ? 'Ainda não devolvi' : 'Já devolvi o dinheiro', feito ? 'cl' : 'pe'); b.onclick = mandar(b, () => ({ devolvido: !feito }), '/area/devolucao');
   if (!feito) {
     q.append(el('p', `Faça o estorno no app da InfinitePay, na própria venda: ${reais(v.total)}, ${forma}, paga em ${data(v.quando)}. Depois volte aqui e marque que devolveu.`));
-    const a = el('a', 'Abrir a InfinitePay', 'bt cl'); a.href = 'https://app.infinitepay.io/'; a.target = '_blank'; a.rel = 'noopener noreferrer'; ac.append(a);
+    ac.append(botaoInfinitePay());
   }
   ac.append(b); q.append(ac); return q;
 }
