@@ -1,4 +1,4 @@
-// Área da Rosi: lista as vendas do site, marca o envio e cancela. Tudo entra na tela como texto, nunca como HTML.
+// Área da Rosi: lista as vendas do site, filtra por situação, marca o envio, cancela e lembra do estorno. Tudo entra na tela como texto, nunca como HTML.
 const API = location.hostname === 'localhost' ? 'http://localhost:8791' : 'https://loja.atelierosimonteiro.workers.dev';
 const $ = i => document.getElementById(i), CH = 'vendas-sessao';
 let convite = (location.hash.match(/^#convite=([0-9a-f]{64})$/) || [])[1];
@@ -41,7 +41,12 @@ $('login').onsubmit = async ev => {
 
 function falha(e) { if (e.status === 401) { localStorage.removeItem(CH); telaLogin(e.message); } else $('ae').textContent = e.message; }
 
-let vendas = [];
+let vendas = [], filtro = 'todos';
+// sob encomenda fica em produção até ser enviada; pronta entrega já está para enviar
+const situacao = v => v.cancelado ? 'cancelado' : v.envio ? 'enviado' : v.detalhes?.tipo === 'encomenda' || v.detalhes?.cor ? 'producao' : 'enviar';
+const faltaDevolver = v => !!v.cancelado && !v.cancelado.devolvido;
+const FILTROS = [['todos', 'Todos'], ['enviar', 'Para enviar'], ['producao', 'Em produção'], ['enviado', 'Enviados'], ['cancelado', 'Cancelados'], ['devolver', 'Falta devolver']];
+const passa = (v, f) => f === 'todos' || (f === 'devolver' ? faltaDevolver(v) : situacao(v) === f);
 async function abrir() {
   $('login').hidden = true; $('area').hidden = false; $('ae').textContent = ''; $('at').disabled = true;
   try { vendas = (await pedir('/area/vendas')).vendas; desenhar(); } catch (e) { falha(e); }
@@ -49,15 +54,21 @@ async function abrir() {
 }
 
 function desenhar() {
-  const falta = vendas.filter(v => !v.envio && !v.cancelado).length;
-  $('re').textContent = !vendas.length ? 'Nenhuma venda registrada ainda.' : `${vendas.length} venda(s), ${falta} para enviar.`;
-  $('lista').replaceChildren(...vendas.map(cartao));
+  const conta = f => vendas.filter(v => passa(v, f)).length, dev = conta('devolver'), vis = vendas.filter(v => passa(v, filtro));
+  $('re').textContent = !vendas.length ? 'Nenhuma venda registrada ainda.' : vis.length ? '' : 'Nenhum pedido nesta situação.';
+  $('fi').hidden = !vendas.length;
+  $('fi').replaceChildren(...FILTROS.filter(([f]) => f !== 'devolver' || dev || filtro === f).map(([f, nome]) => {
+    const b = el('button', `${nome} (${conta(f)})`, f === 'devolver' ? 'dv' : ''); b.setAttribute('aria-pressed', String(f === filtro));
+    b.onclick = () => { filtro = f; desenhar(); $('fi').querySelector('[aria-pressed=true]').focus(); }; return b;
+  }));
+  $('al').hidden = !dev; $('al').textContent = dev === 1 ? '⚠️ Falta devolver o dinheiro de 1 pedido cancelado.' : `⚠️ Falta devolver o dinheiro de ${dev} pedidos cancelados.`;
+  $('lista').replaceChildren(...vis.map(cartao));
 }
 
 function cartao(v) {
   const c = el('article', '', 'v'), d = v.detalhes, id = 'r-' + v.pedido;
   const x = v.cancelado;
-  c.append(el('span', x ? 'Cancelado em ' + data(x.em) : v.envio ? 'Enviado em ' + data(v.envio.em) : 'Para enviar', 'se' + (x ? ' ca' : v.envio ? ' ok' : '')), el('h2', d ? d.peca : 'Venda pelo site'),
+  c.append(el('span', x ? 'Cancelado em ' + data(x.em) : v.envio ? 'Enviado em ' + data(v.envio.em) : situacao(v) === 'producao' ? 'Em produção' : 'Para enviar', 'se' + (x ? ' ca' : v.envio ? ' ok' : '')), el('h2', d ? d.peca : 'Venda pelo site'),
     el('div', `${curto(v.pedido)} · ${data(v.quando)}`, 'mu'));
   if (d) {
     const e = d.endereco;
@@ -71,10 +82,9 @@ function cartao(v) {
     try { const n = await pedir(rota, { pedido: v.pedido, ...o }); vendas = vendas.map(x => x.pedido === n.pedido ? n : x); desenhar(); } catch (e) { bt.disabled = false; if (e.status === 401) falha(e); else erro.textContent = e.message; }
   };
   if (x) {
-    if (x.motivo) c.append(campo('Motivo (só você vê)', x.motivo));
-    c.append(campo('Devolução do dinheiro', 'É feita por você, no app da InfinitePay. O site não devolve o valor sozinho.'));
+    c.append(campo('Quem cancelou (só você vê)', (x.por === 'cliente' ? 'A cliente' : 'O ateliê') + (x.motivo ? `: ${x.motivo}` : '')), estorno(v, mandar));
     if (d) ac.append(zap(d, 'Avisar a cliente', `Oi, ${d.nome.split(' ')[0]}! Aqui é a Rosi, do ateliê. Seu pedido ${curto(v.pedido)} foi cancelado. Vamos combinar por aqui a devolução do valor.`));
-    const b = el('button', 'Desfazer cancelamento', 'cl'); b.onclick = mandar(b, () => ({ cancelado: false }), '/area/cancelar'); ac.append(b);
+    if (!x.devolvido) { const b = el('button', 'Desfazer cancelamento', 'cl'); b.onclick = mandar(b, () => ({ cancelado: false }), '/area/cancelar'); ac.append(b); }
     c.append(erro, ac); return c;
   }
   const l = el('label', 'Código de rastreio'), i = el('input'); l.htmlFor = i.id = id; i.maxLength = 34; i.autocapitalize = 'characters'; i.autocomplete = 'off'; i.value = v.envio?.rastreio || '';
@@ -92,11 +102,31 @@ function zap(d, nome, texto) {
   const z = el('a', nome, 'bt cl'); z.href = `https://wa.me/55${d.telefone}?text=${encodeURIComponent(texto)}`; z.target = '_blank'; z.rel = 'noopener noreferrer'; return z;
 }
 
+// alerta do estorno: fica vermelho até ela marcar que devolveu
+function estorno(v, mandar) {
+  const feito = v.cancelado.devolvido, q = el('div', '', feito ? 'es ok' : 'es'), ac = el('div', '', 'ac');
+  const forma = { pix: 'Pix', credit_card: 'cartão de crédito', debit_card: 'cartão de débito' }[v.forma] || 'forma de pagamento: veja no app';
+  q.append(el('strong', feito ? `✅ Dinheiro devolvido em ${data(feito)}` : `⚠️ Falta devolver ${reais(v.total)}`));
+  const b = el('button', feito ? 'Ainda não devolvi' : 'Já devolvi o dinheiro', feito ? 'cl' : 'pe'); b.onclick = mandar(b, () => ({ devolvido: !feito }), '/area/devolucao');
+  if (!feito) {
+    q.append(el('p', `Faça o estorno no app da InfinitePay, na própria venda: ${reais(v.total)}, ${forma}, paga em ${data(v.quando)}. Depois volte aqui e marque que devolveu.`));
+    const a = el('a', 'Abrir a InfinitePay', 'bt cl'); a.href = 'https://app.infinitepay.io/'; a.target = '_blank'; a.rel = 'noopener noreferrer'; ac.append(a);
+  }
+  ac.append(b); q.append(ac); return q;
+}
+
 // pergunta antes de cancelar, para não acontecer com um toque sem querer
 function painelCancelar(v, abre, mandar) {
   const q = el('div', '', 'pc'), id = 'm-' + v.pedido, l = el('label', 'Motivo (opcional, só você vê)'), i = el('input'); l.htmlFor = i.id = id; i.maxLength = 200; i.autocomplete = 'off';
+  const quem = () => {
+    const g = el('fieldset'); g.append(el('legend', 'Quem cancelou?'));
+    for (const [valor, nome] of [['cliente', 'A cliente desistiu'], ['atelie', 'O ateliê cancelou']]) {
+      const r = el('label', '', 'ck'), o = el('input'); o.type = 'radio'; o.name = 'q-' + v.pedido; o.value = valor; o.checked = valor === 'cliente'; r.append(o, nome); g.append(r);
+    }
+    return g;
+  };
   q.hidden = true; abre.setAttribute('aria-expanded', 'false');
-  q.append(el('strong', 'Cancelar este pedido?'), el('p', 'A cliente passa a ver o pedido como cancelado. O dinheiro não volta sozinho: a devolução é feita por você, no app da InfinitePay.'), l, i);
+  q.append(el('strong', 'Cancelar este pedido?'), el('p', 'A cliente passa a ver o pedido como cancelado. O dinheiro não volta sozinho: a devolução é feita por você, no app da InfinitePay.'), quem(), l, i);
   let volta;
   if (v.detalhes?.tipo === 'pronta') {
     const r = el('label', '', 'ck'); volta = el('input'); volta.type = 'checkbox'; volta.checked = !v.envio; r.append(volta, 'A peça está comigo e pode voltar para a venda'); q.append(r);
@@ -104,7 +134,7 @@ function painelCancelar(v, abre, mandar) {
   const ac = el('div', '', 'ac'), sim = el('button', 'Sim, cancelar', 'pe'), nao = el('button', 'Voltar', 'cl');
   const mostra = s => { q.hidden = !s; abre.hidden = s; abre.setAttribute('aria-expanded', String(s)); (s ? i : abre).focus(); };
   abre.onclick = () => mostra(true); nao.onclick = () => mostra(false);
-  sim.onclick = mandar(sim, () => ({ cancelado: true, motivo: i.value, estoque: !!volta?.checked }), '/area/cancelar');
+  sim.onclick = mandar(sim, () => ({ cancelado: true, por: q.querySelector('input[type=radio]:checked').value, motivo: i.value, estoque: !!volta?.checked }), '/area/cancelar');
   ac.append(sim, nao); q.append(ac); return q;
 }
 
