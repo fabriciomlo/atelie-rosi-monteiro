@@ -45,8 +45,10 @@ let vendas = [], filtro = 'todos';
 // sob encomenda fica em produção até ser enviada; pronta entrega já está para enviar
 const situacao = v => v.cancelado ? 'cancelado' : v.envio ? 'enviado' : v.detalhes?.tipo === 'encomenda' || v.detalhes?.cor ? 'producao' : 'enviar';
 const faltaDevolver = v => !!v.cancelado && !v.cancelado.devolvido;
-const FILTROS = [['todos', 'Todos'], ['enviar', 'Para enviar'], ['producao', 'Em produção'], ['enviado', 'Enviados'], ['cancelado', 'Cancelados'], ['devolver', 'Falta devolver']];
-const passa = (v, f) => f === 'todos' || (f === 'devolver' ? faltaDevolver(v) : situacao(v) === f);
+const pediu = v => !!v.pediu && !v.pediu.resolvido && !v.cancelado; // a cliente pediu para cancelar e a Rosi ainda não decidiu
+const FILTROS = [['todos', 'Todos'], ['pediu', 'Pediram cancelamento'], ['enviar', 'Para enviar'], ['producao', 'Em produção'], ['enviado', 'Enviados'], ['cancelado', 'Cancelados'], ['devolver', 'Falta devolver']];
+const ALERTAS = ['pediu', 'devolver']; // só aparecem quando há algum
+const passa = (v, f) => f === 'todos' || (f === 'pediu' && pediu(v)) || (f === 'devolver' ? faltaDevolver(v) : situacao(v) === f);
 async function abrir() {
   $('login').hidden = true; $('area').hidden = false; $('ae').textContent = ''; $('at').disabled = true;
   try { vendas = (await pedir('/area/vendas')).vendas; desenhar(); } catch (e) { falha(e); }
@@ -54,14 +56,16 @@ async function abrir() {
 }
 
 function desenhar() {
-  const conta = f => vendas.filter(v => passa(v, f)).length, dev = conta('devolver'), vis = vendas.filter(v => passa(v, filtro));
+  const conta = f => vendas.filter(v => passa(v, f)).length, dev = conta('devolver'), ped = conta('pediu'), vis = vendas.filter(v => passa(v, filtro));
   $('re').textContent = !vendas.length ? 'Nenhuma venda registrada ainda.' : vis.length ? '' : 'Nenhum pedido nesta situação.';
   $('fi').hidden = !vendas.length;
-  $('fi').replaceChildren(...FILTROS.filter(([f]) => f !== 'devolver' || dev || filtro === f).map(([f, nome]) => {
-    const b = el('button', `${nome} (${conta(f)})`, f === 'devolver' ? 'dv' : ''); b.setAttribute('aria-pressed', String(f === filtro));
+  $('fi').replaceChildren(...FILTROS.filter(([f]) => !ALERTAS.includes(f) || conta(f) || filtro === f).map(([f, nome]) => {
+    const b = el('button', `${nome} (${conta(f)})`, ALERTAS.includes(f) ? 'dv' : ''); b.setAttribute('aria-pressed', String(f === filtro));
     b.onclick = () => { filtro = f; desenhar(); $('fi').querySelector('[aria-pressed=true]').focus(); }; return b;
   }));
-  $('al').hidden = !dev; $('al').textContent = dev === 1 ? '⚠️ Falta devolver o dinheiro de 1 pedido cancelado.' : `⚠️ Falta devolver o dinheiro de ${dev} pedidos cancelados.`;
+  $('al').hidden = !dev && !ped;
+  $('al').replaceChildren(...[ped && (ped === 1 ? '⚠️ 1 cliente pediu para cancelar. Fale com ela e decida.' : `⚠️ ${ped} clientes pediram para cancelar. Fale com elas e decida.`),
+    dev && (dev === 1 ? '⚠️ Falta devolver o dinheiro de 1 pedido cancelado.' : `⚠️ Falta devolver o dinheiro de ${dev} pedidos cancelados.`)].filter(Boolean).map(t => el('div', t)));
   $('lista').replaceChildren(...vis.map(cartao));
 }
 
@@ -87,11 +91,12 @@ function cartao(v) {
     if (!x.devolvido) { const b = el('button', 'Desfazer cancelamento', 'cl'); b.onclick = mandar(b, () => ({ cancelado: false }), '/area/cancelar'); ac.append(b); }
     c.append(erro, ac); return c;
   }
+  if (pediu(v)) c.append(pedidoDaCliente(v, mandar));
   const l = el('label', 'Código de rastreio'), i = el('input'); l.htmlFor = i.id = id; i.maxLength = 34; i.autocapitalize = 'characters'; i.autocomplete = 'off'; i.value = v.envio?.rastreio || '';
   const ok = el('button', v.envio ? 'Salvar rastreio' : 'Já enviei'); ok.onclick = mandar(ok, () => ({ enviado: true, rastreio: i.value })); ac.append(ok);
   if (d) {
-    const m = v.envio ? `Oi, ${d.nome.split(' ')[0]}! Seu pedido ${curto(v.pedido)} já foi enviado.` + (v.envio.rastreio ? ` Código de rastreio: ${v.envio.rastreio}.` : '') + ' Você acompanha tudo em https://rosimonteiro.art.br/acompanhar.html' : `Oi, ${d.nome.split(' ')[0]}! Aqui é a Rosi, do ateliê. Recebi o seu pedido ${curto(v.pedido)}.`;
-    ac.append(zap(d, v.envio ? 'Avisar a cliente' : 'Falar com a cliente', m));
+    const m = pediu(v) ? `Oi, ${d.nome.split(' ')[0]}! Aqui é a Rosi, do ateliê. Recebi o seu pedido de cancelamento da compra ${curto(v.pedido)}. Vamos conversar por aqui?` : v.envio ? `Oi, ${d.nome.split(' ')[0]}! Seu pedido ${curto(v.pedido)} já foi enviado.` + (v.envio.rastreio ? ` Código de rastreio: ${v.envio.rastreio}.` : '') + ' Você acompanha tudo em https://rosimonteiro.art.br/acompanhar.html' : `Oi, ${d.nome.split(' ')[0]}! Aqui é a Rosi, do ateliê. Recebi o seu pedido ${curto(v.pedido)}.`;
+    ac.append(zap(d, v.envio && !pediu(v) ? 'Avisar a cliente' : 'Falar com a cliente', m));
   }
   if (v.envio) { const b = el('button', 'Desfazer envio', 'cl'); b.onclick = mandar(b, () => ({ enviado: false })); ac.append(b); }
   const abre = el('button', 'Cancelar pedido', 'cl'); ac.append(abre);
@@ -124,9 +129,18 @@ function estorno(v, mandar) {
   ac.append(b); q.append(ac); return q;
 }
 
+// a cliente pediu pelo site: a Rosi conversa com ela e escolhe cancelar (botão do cartão) ou continuar
+function pedidoDaCliente(v, mandar) {
+  const q = el('div', '', 'es'), ac = el('div', '', 'ac'), b = el('button', 'A cliente vai ficar com o pedido', 'cl');
+  b.onclick = mandar(b, () => ({}), '/area/manter'); ac.append(b);
+  q.append(el('strong', `⚠️ A cliente pediu para cancelar em ${data(v.pediu.em)}`), el('p', v.pediu.motivo ? `Motivo: ${v.pediu.motivo}` : 'Ela não escreveu o motivo.'),
+    el('p', 'Fale com ela. Para aceitar, toque em "Cancelar pedido", mais abaixo. Se ela desistir de cancelar, toque no botão daqui.'), ac);
+  return q;
+}
+
 // pergunta antes de cancelar, para não acontecer com um toque sem querer
 function painelCancelar(v, abre, mandar) {
-  const q = el('div', '', 'pc'), id = 'm-' + v.pedido, l = el('label', 'Motivo (opcional, só você vê)'), i = el('input'); l.htmlFor = i.id = id; i.maxLength = 200; i.autocomplete = 'off';
+  const q = el('div', '', 'pc'), id = 'm-' + v.pedido, l = el('label', 'Motivo (opcional, só você vê)'), i = el('input'); l.htmlFor = i.id = id; i.maxLength = 200; i.autocomplete = 'off'; if (pediu(v)) i.value = v.pediu.motivo;
   const quem = () => {
     const g = el('fieldset'); g.append(el('legend', 'Quem cancelou?'));
     for (const [valor, nome] of [['cliente', 'A cliente desistiu'], ['atelie', 'O ateliê cancelou']]) {
